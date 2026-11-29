@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Authenticated user's OmniVoice AI language bridge preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the OmniVoice profile header."
+        },
+        "preferredSourceCode": {
+          "type": "string",
+          "description": "Preferred source language code or 'auto' for auto-detection."
+        },
+        "preferredTargetCode": {
+          "type": "string",
+          "description": "Preferred target translation language code."
+        },
+        "autoSpeak": {
+          "type": "boolean",
+          "description": "Whether translated speech is automatically spoken aloud."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredSourceCode",
+        "preferredTargetCode",
+        "autoSpeak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CallSessionRecord": {
+      "title": "CallSessionRecord",
+      "description": "Saved OmniVoice AI live translation session summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID of the session owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short session label such as 'Hindi <-> English Call'."
+        },
+        "sourceLanguageCode": {
+          "type": "string",
+          "description": "Primary source language code used in the session."
+        },
+        "targetLanguageCode": {
+          "type": "string",
+          "description": "Primary target language code used in the session."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Duration of the live voice bridge session in seconds."
+        },
+        "turnCount": {
+          "type": "integer",
+          "description": "Total number of translated utterances in the session."
+        },
+        "lastPreview": {
+          "type": "string",
+          "description": "Short preview snippet of the latest translated exchange."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session record was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session record was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "sourceLanguageCode",
+        "targetLanguageCode",
+        "durationSeconds",
+        "turnCount",
+        "lastPreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "Per-user language bridge preferences owned strictly by userId."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/CallSessionRecord"
+      },
+      "description": "User-scoped live translation session summaries."
+    }
+  }
+}

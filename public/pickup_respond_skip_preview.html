@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Pickup, Respond or Skip — Omni Voice Assistant</title>
+  <style>
+    :root {
+      --pitch-black: #050505;
+      --electric-green: #00FF66;
+      --electric-green-press: #00CC52;
+      --electric-green-hover: #33FF85;
+      --crisp-white: #FFFFFF;
+      --muted-white: #A8B3AE;
+      --bezel-black: #0E1110;
+      --screen-black: #070A08;
+      --card-black: #090C0A;
+      --summary-glass: #071D11;
+      --decline-bg: #230E0E;
+      --decline-red: #FF4D4D;
+      --accept-bg: #082214;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--pitch-black);
+      color: var(--crisp-white);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(12px, 2.2vh, 22px) 18px clamp(12px, 2vh, 20px);
+      background: var(--pitch-black);
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    /* Subtle radial Electric Green ambient spotlight behind phone */
+    .ambient-spotlight {
+      position: absolute;
+      top: 46%;
+      left: 50%;
+      width: min(86vw, 480px);
+      height: min(86vw, 480px);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(0, 255, 102, 0.16) 0%,
+        rgba(0, 255, 102, 0.05) 45%,
+        rgba(0, 255, 102, 0) 74%
+      );
+      pointer-events: none;
+      z-index: -1;
+      animation: spotlightPulse 4.5s ease-in-out infinite;
+    }
+
+    @keyframes spotlightPulse {
+      0%, 100% {
+        opacity: 0.78;
+        transform: translate(-50%, -50%) scale(0.98);
+      }
+      50% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.04);
+      }
+    }
+
+    /* Top Heading */
+    .top-heading {
+      font-size: clamp(21px, 3vw, 27px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--crisp-white);
+      text-align: center;
+      margin-bottom: clamp(8px, 1.4vh, 14px);
+    }
+
+    /* Tall 9:19.5 Smartphone Frame */
+    .phone-wrapper {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 0;
+      padding: 4px 0;
+    }
+
+    .phone-frame {
+      position: relative;
+      height: min(67dvh, 630px);
+      aspect-ratio: 9 / 19.5;
+      max-width: min(88vw, 312px);
+      border-radius: 38px;
+      padding: 5px;
+      background: linear-gradient(155deg, #171C19 0%, var(--bezel-black) 55%, #070908 100%);
+      border: 1.2px solid rgba(0, 255, 102, 0.56);
+      box-shadow:
+        0 0 0 2px rgba(0, 255, 102, 0.10),
+        0 24px 60px rgba(0, 0, 0, 0.92),
+        0 0 42px rgba(0, 255, 102, 0.12);
+      display: flex;
+    }
+
+    .phone-screen {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border-radius: 33px;
+      background: linear-gradient(180deg, #090E0B 0%, var(--screen-black) 50%, #040605 100%);
+      border: 0.75px solid rgba(255, 255, 255, 0.12);
+      padding: 10px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Subtle top speaker notch + status bar */
+    .phone-top-chrome {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-bar {
+      width: 100%;
+      padding: 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-time {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--muted-white);
+      letter-spacing: 0.02em;
+    }
+
+    .speaker-notch {
+      width: 44px;
+      height: 8.5px;
+      border-radius: 999px;
+      background: var(--pitch-black);
+      border: 0.75px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .incoming-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .incoming-badge-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .radar-dot {
+      position: relative;
+      width: 10px;
+      height: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .radar-dot::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1.2px solid var(--electric-green);
+      animation: radarPing 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .radar-dot::after {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--electric-green);
+      box-shadow: 0 0 6px var(--electric-green);
+    }
+
+    @keyframes radarPing {
+      0% {
+        transform: scale(0.5);
+        opacity: 0.85;
+      }
+      100% {
+        transform: scale(1.65);
+        opacity: 0;
+      }
+    }
+
+    .incoming-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted-white);
+      letter-spacing: 0.02em;
+    }
+
+    .unknown-caller {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--crisp-white);
+      letter-spacing: -0.01em;
+    }
+
+    /* Compact 3D Layered Floating Call Card nested cleanly inside phone inner width */
+    .card-perspective-slot {
+      width: 100%;
+      padding: 0 2px;
+      perspective: 900px;
+    }
+
+    .floating-card {
+      width: 100%;
+      border-radius: 18px;
+      background: var(--card-black);
+      border: 1px solid rgba(0, 255, 102, 0.78);
+      overflow: hidden;
+      transform-style: preserve-3d;
+      box-shadow:
+        0 8px 18px rgba(0, 0, 0, 0.88),
+        0 18px 34px rgba(0, 0, 0, 0.78),
+        0 0 18px rgba(0, 255, 102, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      animation: cardEntrance 520ms cubic-bezier(0.22, 1, 0.36, 1) both,
+                 cardLevitate 5.4s ease-in-out 520ms infinite;
+      transition: transform 220ms ease, box-shadow 220ms ease;
+    }
+
+    @keyframes cardEntrance {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.95) rotateX(6deg);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0px) scale(1) rotateX(1.8deg);
+      }
+    }
+
+    @keyframes cardLevitate {
+      0%, 100% {
+        transform: translateY(0px) rotateX(1.8deg) rotateY(-1deg);
+      }
+      50% {
+        transform: translateY(-4px) rotateX(3deg) rotateY(1deg);
+      }
+    }
+
+    /* Card Top Header Bar */
+    .card-topbar {
+      width: 100%;
+      background: var(--pitch-black);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .card-header-left {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--crisp-white);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-brand-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .voice-wave-svg {
+      width: 13px;
+      height: 11px;
+      display: block;
+    }
+
+    .brand-name {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--crisp-white);
+      white-space: nowrap;
+    }
+
+    /* Card Body */
+    .card-body {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .caller-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .coin-badge {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 5px rgba(251, 192, 45, 0.25));
+    }
+
+    .caller-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .caller-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--crisp-white);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .caller-phone {
+      font-size: 10.5px;
+      font-weight: 400;
+      color: var(--muted-white);
+      letter-spacing: 0.02em;
+    }
+
+    /* Highlighted Electric-Green Dark Glass Summary */
+    .summary-box {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      background: linear-gradient(160deg, #092415 0%, var(--summary-glass) 100%);
+      border: 1px solid rgba(0, 255, 102, 0.48);
+      padding: 9px 10px;
+      box-shadow: inset 0 0 14px rgba(0, 255, 102, 0.08);
+    }
+
+    .summary-stack {
+      position: relative;
+      width: 100%;
+    }
+
+    .summary-ghost {
+      visibility: hidden;
+      font-size: 14px;
+      line-height: 1.35;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .summary-live {
+      position: absolute;
+      inset: 0;
+      font-size: 14px;
+      line-height: 1.35;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--crisp-white);
+    }
+
+    .typing-caret {
+      color: var(--electric-green);
+      font-weight: 700;
+      margin-left: 1px;
+    }
+
+    /* Quick Reply Pills */
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .reply-chip {
+      appearance: none;
+      background: var(--pitch-black);
+      color: var(--crisp-white);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 500;
+      line-height: 1.25;
+      cursor: pointer;
+      transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                  border-color 160ms ease,
+                  background-color 160ms ease,
+                  box-shadow 160ms ease;
+    }
+
+    .reply-chip:hover {
+      transform: scale(1.04);
+      border-color: var(--electric-green);
+      background: #0C1A11;
+      box-shadow: 0 0 10px rgba(0, 255, 102, 0.24);
+    }
+
+    .reply-chip:active {
+      transform: scale(0.94);
+    }
+
+    .reply-chip.is-active {
+      border-color: var(--electric-green);
+      background: #0A2414;
+      font-weight: 600;
+      box-shadow: 0 0 10px rgba(0, 255, 102, 0.26);
+    }
+
+    /* Reply Input Box + Circular Electric Green Send Button */
+    .reply-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .reply-input-shell {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      border-radius: 999px;
+      background: var(--pitch-black);
+      border: 1px solid rgba(0, 255, 102, 0.46);
+      padding: 6px 10px;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .reply-input-shell:focus-within,
+    .reply-input-shell.is-sent {
+      border-color: var(--electric-green);
+      box-shadow: 0 0 10px rgba(0, 255, 102, 0.22);
+    }
+
+    .reply-field-wrap {
+      position: relative;
+      display: inline-grid;
+      align-items: center;
+      max-width: calc(100% - 4px);
+      min-width: 0;
+    }
+
+    .reply-measure {
+      grid-area: 1 / 1;
+      visibility: hidden;
+      white-space: pre;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 400;
+      line-height: 1.3;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .reply-input {
+      grid-area: 1 / 1;
+      width: 100%;
+      min-width: 16px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--crisp-white);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 400;
+      line-height: 1.3;
+      caret-color: var(--electric-green);
+    }
+
+    .reply-input.is-sent-text {
+      color: var(--electric-green);
+      font-weight: 600;
+    }
+
+    .idle-cursor-bar {
+      width: 1.6px;
+      height: 12px;
+      border-radius: 1px;
+      background: var(--electric-green);
+      flex-shrink: 0;
+      margin-left: 1px;
+      animation: cursorBlink 1.05s steps(2, start) infinite;
+      pointer-events: none;
+    }
+
+    .reply-input-shell:focus-within .idle-cursor-bar {
+      display: none;
+    }
+
+    @keyframes cursorBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.1; }
+    }
+
+    .send-btn {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border: none;
+      border-radius: 50%;
+      background: var(--electric-green);
+      color: var(--pitch-black);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(0, 255, 102, 0.34);
+      transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                  background-color 150ms ease,
+                  box-shadow 150ms ease;
+    }
+
+    .send-btn:hover {
+      transform: scale(1.08);
+      background: var(--electric-green-hover);
+      box-shadow: 0 0 16px rgba(0, 255, 102, 0.55);
+    }
+
+    .send-btn:active {
+      transform: scale(0.88);
+      background: var(--electric-green-press);
+    }
+
+    /* Bottom Phone Call Buttons */
+    .phone-bottom-controls {
+      width: 100%;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .call-action-btn {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                  box-shadow 160ms ease;
+    }
+
+    .call-action-btn.decline {
+      background: var(--decline-bg);
+      border: 1px solid rgba(255, 77, 77, 0.68);
+      color: var(--decline-red);
+    }
+
+    .call-action-btn.accept {
+      background: var(--accept-bg);
+      border: 1px solid rgba(0, 255, 102, 0.74);
+      color: var(--electric-green);
+    }
+
+    .call-action-btn.accept::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1.4px solid var(--electric-green);
+      animation: radarPing 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      pointer-events: none;
+    }
+
+    .call-action-btn:hover {
+      transform: scale(1.08);
+    }
+
+    .call-action-btn:active {
+      transform: scale(0.90);
+    }
+
+    /* Bottom CTA & Legal Footer */
+    .footer-dock {
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      margin-top: clamp(8px, 1.5vh, 14px);
+    }
+
+    .cta-button {
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      border-radius: 999px;
+      background: var(--electric-green);
+      color: var(--pitch-black);
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(0, 255, 102, 0.28);
+      animation: ctaGlow 3.2s ease-in-out infinite;
+      transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                  background-color 150ms ease,
+                  box-shadow 160ms ease;
+    }
+
+    @keyframes ctaGlow {
+      0%, 100% {
+        box-shadow: 0 0 16px rgba(0, 255, 102, 0.22);
+      }
+      50% {
+        box-shadow: 0 0 28px rgba(0, 255, 102, 0.44);
+      }
+    }
+
+    .cta-button:hover {
+      transform: scale(1.02);
+      background: var(--electric-green-hover);
+      box-shadow: 0 0 32px rgba(0, 255, 102, 0.56);
+    }
+
+    .cta-button:active {
+      transform: scale(0.97);
+      background: var(--electric-green-press);
+    }
+
+    .cta-arrow {
+      transition: transform 180ms ease;
+    }
+
+    .cta-button:hover .cta-arrow {
+      transform: translateX(3px);
+    }
+
+    .legal-footer {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--muted-white);
+      text-align: center;
+      padding: 0 8px;
+    }
+
+    .legal-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      color: var(--electric-green);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+
+    .legal-link:hover {
+      color: var(--electric-green-hover);
+    }
+
+    /* Local offline status toast + modal */
+    .toast-pill {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: #0A2414;
+      color: var(--crisp-white);
+      border: 1px solid var(--electric-green);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 255, 102, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .toast-pill.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 5, 0.82);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 420px;
+      background: #0B100D;
+      border: 1px solid rgba(0, 255, 102, 0.52);
+      border-radius: 22px;
+      padding: 20px;
+      color: var(--crisp-white);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.95);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--crisp-white);
+    }
+
+    .modal-copy {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted-white);
+      margin-bottom: 16px;
+    }
+
+    .modal-close {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: none;
+      background: var(--electric-green);
+      color: var(--pitch-black);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-height: 680px) {
+      .phone-frame {
+        height: min(63dvh, 520px);
+        border-radius: 32px;
+      }
+      .phone-screen {
+        border-radius: 27px;
+        padding: 8px 9px 11px;
+      }
+      .call-action-btn {
+        width: 36px;
+        height: 36px;
+      }
+      .cta-button {
+        min-height: 46px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="ambient-spotlight" aria-hidden="true"></div>
+
+    <h1 class="top-heading">Pickup, Respond or Skip</h1>
+
+    <section class="phone-wrapper" aria-label="Incoming call assistant preview">
+      <div class="phone-frame">
+        <div class="phone-screen">
+          <!-- Phone Top Chrome + Incoming Call Identity -->
+          <div class="phone-top-chrome">
+            <div class="status-bar" aria-hidden="true">
+              <span class="status-time">9:41</span>
+              <span class="speaker-notch"></span>
+              <span class="status-icons">
+                <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+                  <rect x="0" y="5" width="2" height="4" rx="0.8" fill="#FFFFFF" fill-opacity="0.85"/>
+                  <rect x="3.5" y="3" width="2" height="6" rx="0.8" fill="#FFFFFF" fill-opacity="0.85"/>
+                  <rect x="7" y="1" width="2" height="8" rx="0.8" fill="#FFFFFF" fill-opacity="0.85"/>
+                </svg>
+                <svg width="15" height="9" viewBox="0 0 15 9" fill="none">
+                  <rect x="0.6" y="0.8" width="12.2" height="7.4" rx="2" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1"/>
+                  <rect x="2.2" y="2.3" width="8.6" height="4.4" rx="1" fill="#00FF66"/>
+                </svg>
+              </span>
+            </div>
+
+            <div class="incoming-meta">
+              <div class="incoming-badge-row">
+                <span class="radar-dot" aria-hidden="true"></span>
+                <span class="incoming-label">Incoming Call</span>
+              </div>
+              <div class="unknown-caller">Unknown Caller</div>
+            </div>
+          </div>
+
+          <!-- Compact 3D Layered Floating Call Card -->
+          <div class="card-perspective-slot">
+            <article class="floating-card" id="floatingCard">
+              <header class="card-topbar">
+                <span class="card-header-left">Incoming Call • Loan</span>
+                <span class="card-brand-right">
+                  <svg class="voice-wave-svg" viewBox="0 0 16 12" fill="none" aria-hidden="true">
+                    <rect x="0.5" y="3.5" width="2" height="5" rx="1" fill="#00FF66"/>
+                    <rect x="3.8" y="1.5" width="2" height="9" rx="1" fill="#00FF66"/>
+                    <rect x="7.1" y="0" width="2" height="12" rx="1" fill="#00FF66"/>
+                    <rect x="10.4" y="2" width="2" height="8" rx="1" fill="#00FF66"/>
+                    <rect x="13.7" y="4" width="2" height="4" rx="1" fill="#00FF66"/>
+                  </svg>
+                  <span class="brand-name">Omni Voice Assistant</span>
+                </span>
+              </header>
+
+              <div class="card-body">
+                <!-- Caller Info -->
+                <div class="caller-row">
+                  <svg class="coin-badge" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="coinGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#FFE57F"/>
+                        <stop offset="55%" stop-color="#FBC02D"/>
+                        <stop offset="100%" stop-color="#F57F17"/>
+                      </linearGradient>
+                    </defs>
+                    <circle cx="18" cy="18" r="16.5" fill="url(#coinGrad)" stroke="#FFF59D" stroke-width="1.5"/>
+                    <circle cx="18" cy="18" r="12.5" stroke="#B26A00" stroke-opacity="0.5" stroke-width="1"/>
+                    <text x="18" y="23" text-anchor="middle" fill="#7B3E00" font-size="15" font-weight="800" font-family="sans-serif">₹</text>
+                  </svg>
+                  <div class="caller-info">
+                    <div class="caller-name">Bank of Bharat</div>
+                    <div class="caller-phone">+91-9876543210</div>
+                  </div>
+                </div>
+
+                <!-- Highlighted Summary Box -->
+                <div class="summary-box">
+                  <div class="summary-stack">
+                    <div class="summary-ghost" aria-hidden="true">Inquiring if you need any personal loan.</div>
+                    <div class="summary-live" id="summaryLive"></div>
+                  </div>
+                </div>
+
+                <!-- Interactive Quick-Reply Pills -->
+                <div class="chips-row" role="group" aria-label="Quick replies">
+                  <button type="button" class="reply-chip" data-reply="Tell me More">Tell me More</button>
+                  <button type="button" class="reply-chip" data-reply="Yes, interested">Yes, interested</button>
+                  <button type="button" class="reply-chip" data-reply="Not interested">Not interested</button>
+                </div>
+
+                <!-- Sleek Reply Input Bar + Send Button -->
+                <form class="reply-input-row" id="replyForm">
+                  <div class="reply-input-shell" id="replyShell">
+                    <div class="reply-field-wrap">
+                      <span class="reply-measure" id="replyMeasure" aria-hidden="true">Yes, please tell me more</span>
+                      <input
+                        type="text"
+                        class="reply-input"
+                        id="replyInput"
+                        value="Yes, please tell me more"
+                        maxlength="64"
+                        aria-label="Reply message"
+                      />
+                    </div>
+                    <span class="idle-cursor-bar" aria-hidden="true"></span>
+                  </div>
+                  <button type="submit" class="send-btn" id="sendBtn" aria-label="Send reply">
+                    <svg id="sendIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a.993.993 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/>
+                    </svg>
+                  </button>
+                </form>
+              </div>
+            </article>
+          </div>
+
+          <!-- Bottom Decline / Accept Call Controls -->
+          <div class="phone-bottom-controls">
+            <button type="button" class="call-action-btn decline" id="declineBtn" aria-label="Decline call">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/>
+              </svg>
+            </button>
+
+            <button type="button" class="call-action-btn accept" id="acceptBtn" aria-label="Answer call">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56a.977.977 0 0 0-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-dock">
+      <button type="button" class="cta-button" id="setupCta">
+        <span>Setup My Assistant</span>
+        <svg class="cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="m13 6 6 6-6 6"/>
+        </svg>
+      </button>
+
+      <p class="legal-footer">
+        By continuing, you agree to our
+        <button type="button" class="legal-link" id="termsBtn">Terms &amp; Conditions</button>
+        and
+        <button type="button" class="legal-link" id="privacyBtn">Privacy Statement</button>
+      </p>
+    </footer>
+  </main>
+
+  <div class="toast-pill" id="toastPill" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-sheet">
+      <h2 class="modal-title" id="modalTitle">Terms &amp; Conditions</h2>
+      <p class="modal-copy" id="modalCopy"></p>
+      <button type="button" class="modal-close" id="modalClose">Done</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const summaryText = "Inquiring if you need any personal loan.";
+      const summaryEl = document.getElementById("summaryLive");
+      const chips = Array.from(document.querySelectorAll(".reply-chip"));
+      const replyForm = document.getElementById("replyForm");
+      const replyInput = document.getElementById("replyInput");
+      const replyMeasure = document.getElementById("replyMeasure");
+      const replyShell = document.getElementById("replyShell");
+      const sendBtn = document.getElementById("sendBtn");
+      const sendIcon = document.getElementById("sendIcon");
+      const declineBtn = document.getElementById("declineBtn");
+      const acceptBtn = document.getElementById("acceptBtn");
+      const setupCta = document.getElementById("setupCta");
+      const toastPill = document.getElementById("toastPill");
+      const legalModal = document.getElementById("legalModal");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalCopy = document.getElementById("modalCopy");
+      const modalClose = document.getElementById("modalClose");
+      const termsBtn = document.getElementById("termsBtn");
+      const privacyBtn = document.getElementById("privacyBtn");
+
+      const sendArrowPath = '<path d="M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a.993.993 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/>';
+      const checkIconPath = '<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>';
+
+      let toastTimer = null;
+      let sentResetTimer = null;
+
+      function showToast(message) {
+        toastPill.textContent = message;
+        toastPill.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastPill.classList.remove("is-visible");
+        }, 1800);
+      }
+
+      // Smooth typing reveal on loan inquiry summary
+      const caretNode = document.createElement("span");
+      caretNode.className = "typing-caret";
+      caretNode.textContent = "|";
+
+      let charIndex = 0;
+      function stepSummaryReveal() {
+        charIndex += 1;
+        if (charIndex < summaryText.length) {
+          summaryEl.textContent = summaryText.slice(0, charIndex);
+          summaryEl.appendChild(caretNode);
+          setTimeout(stepSummaryReveal, 20);
+        } else {
+          summaryEl.textContent = summaryText;
+        }
+      }
+      setTimeout(stepSummaryReveal, 220);
+
+      // Sync quick-reply chips and measured cursor position with input field
+      function syncActiveChip() {
+        replyMeasure.textContent = replyInput.value || "";
+        const current = replyInput.value.trim().toLowerCase();
+        chips.forEach((chip) => {
+          const isMatch = chip.dataset.reply.toLowerCase() === current;
+          chip.classList.toggle("is-active", isMatch);
+        });
+      }
+
+      chips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          replyInput.value = chip.dataset.reply;
+          replyInput.classList.remove("is-sent-text");
+          replyShell.classList.remove("is-sent");
+          syncActiveChip();
+        });
+      });
+
+      replyInput.addEventListener("input", () => {
+        replyInput.classList.remove("is-sent-text");
+        replyShell.classList.remove("is-sent");
+        syncActiveChip();
+      });
+
+      replyForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const text = replyInput.value.trim();
+        if (!text) return;
+
+        replyShell.classList.add("is-sent");
+        replyInput.classList.add("is-sent-text");
+        sendIcon.innerHTML = checkIconPath;
+        showToast("Voice reply queued: \"" + text + "\"");
+
+        clearTimeout(sentResetTimer);
+        sentResetTimer = setTimeout(() => {
+          replyShell.classList.remove("is-sent");
+          replyInput.classList.remove("is-sent-text");
+          sendIcon.innerHTML = sendArrowPath;
+        }, 1400);
+      });
+
+      declineBtn.addEventListener("click", () => showToast("Call declined by Omni Voice Assistant"));
+      acceptBtn.addEventListener("click", () => showToast("Connected to live call screening"));
+      setupCta.addEventListener("click", () => showToast("Launching Omni Voice Assistant setup…"));
+
+      function openLegal(title, copy) {
+        modalTitle.textContent = title;
+        modalCopy.textContent = copy;
+        legalModal.classList.add("is-open");
+      }
+
+      termsBtn.addEventListener("click", () =>
+        openLegal(
+          "Terms & Conditions",
+          "Omni Voice Assistant screens incoming calls and translates or speaks your chosen responses in real time. Audio screening runs only when you enable call assistance."
+        )
+      );
+
+      privacyBtn.addEventListener("click", () =>
+        openLegal(
+          "Privacy Statement",
+          "Call transcripts and quick-reply preferences stay protected under your account controls and are never shared with third-party advertisers."
+        )
+      );
+
+      modalClose.addEventListener("click", () => legalModal.classList.remove("is-open"));
+      legalModal.addEventListener("click", (event) => {
+        if (event.target === legalModal) legalModal.classList.remove("is-open");
+      });
+    })();
+  </script>
+</body>
+</html>

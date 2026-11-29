@@ -1,0 +1,6 @@
+{
+  "name": "Omni AI Voice Assistant",
+  "description": "Real-time, zero-latency cross-language voice translation and calling platform designed for the Indian workforce, delivery partners, and global professionals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
